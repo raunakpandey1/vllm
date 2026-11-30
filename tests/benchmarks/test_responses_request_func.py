@@ -24,6 +24,7 @@ from vllm.benchmarks.lib.endpoint_request_func import (
     OPENAI_COMPATIBLE_BACKENDS,
     RequestFuncInput,
     RequestFuncOutput,
+    StreamedResponseHandler,
     async_request_openai_responses,
 )
 
@@ -529,3 +530,30 @@ def test_endpoint_path_is_validated():
 
     with pytest.raises(ValueError, match="responses"):
         asyncio.run(call())
+
+
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n", b"\r"])
+def test_sse_line_endings_preserve_text_and_usage(newline: bytes):
+    script = [
+        item.replace(b"\n", newline)
+        for item in (
+            PREAMBLE,
+            text_delta("café"),
+            text_delta(" plan"),
+            usage_event(8, 2),
+        )
+    ]
+    result = run(script, chunk_size=1)
+    assert result.success, result.error
+    assert result.generated_text == "café plan"
+    assert result.prompt_len == 8
+    assert result.output_tokens == 2
+    assert len(result.itl) == 1
+
+
+def test_sse_crlf_pair_split_across_chunks_is_one_line_break():
+    handler = StreamedResponseHandler()
+    assert handler.add_chunk(b"event: message\r") == []
+    assert handler.add_chunk(b"\ndata: {}\r") == []
+    assert handler.add_chunk(b"\n\r") == ["event: message\ndata: {}"]
+    assert handler.add_chunk(b"\n") == []

@@ -729,6 +729,7 @@ vllm bench serve \
 The `openai-responses` backend benchmarks vLLM's
 [Responses API](../serving/online_serving/openai_compatible_server.md#responses-api)
 directly, instead of routing the same workload through `/v1/chat/completions`.
+The benchmark client accepts SSE streams framed with LF, CRLF, or CR line endings.
 
 ```bash
 # Server

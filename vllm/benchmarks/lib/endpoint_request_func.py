@@ -29,12 +29,18 @@ class StreamedResponseHandler:
     def __init__(self):
         self.buffer = ""
         self._decoder = codecs.getincrementaldecoder("utf-8")()
+        self._skip_leading_lf = False
 
     def add_chunk(self, chunk_bytes: bytes) -> list[str]:
         """Add a chunk of bytes to the buffer and return any complete
         messages."""
         chunk_str = self._decoder.decode(chunk_bytes)
-        self.buffer += chunk_str
+        if chunk_str:
+            # SSE permits LF, CRLF, and CR. A CRLF pair can span two chunks.
+            if self._skip_leading_lf:
+                chunk_str = chunk_str.removeprefix("\n")
+            self._skip_leading_lf = chunk_str.endswith("\r")
+            self.buffer += chunk_str.replace("\r\n", "\n").replace("\r", "\n")
 
         messages = []
 
